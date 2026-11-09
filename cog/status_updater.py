@@ -599,7 +599,7 @@ class StatusUpdater(commands.Cog):
 	def get_game_info(self, member: discord.Member, config: GuildData) -> list[discord.Activity | discord.Game]:
 		games: list[discord.Activity | discord.Game] = []
 		for activity in member.activities:
-			if isinstance(activity, (discord.Activity, discord.Game)):
+			if isinstance(activity, (discord.Activity, discord.Game)) and activity.type is not discord.ActivityType.listening:
 				games.append(activity)
 		member_config = config["members"].get(str(member.id), {})
 		steam_id = member_config.get("steam_id", None)
@@ -615,7 +615,7 @@ class StatusUpdater(commands.Cog):
 		return games
 
 	def get_tracked_games(self, member: discord.Member, config: GuildData) -> list[discord.Activity | discord.Game | str]:
-		discord_games: list[discord.Activity | discord.Game | str] = [activity for activity in member.activities if isinstance(activity, discord.Activity | discord.Game) and activity.name]
+		discord_games: list[discord.Activity | discord.Game | str] = [activity for activity in member.activities if isinstance(activity, discord.Activity | discord.Game) and activity.type is not discord.ActivityType.listening and activity.name]
 		member_config = config["members"].get(str(member.id), {})
 		steam_id = member_config.get("steam_id", None)
 		steam_profile = self.steam_status.get_player_values(steam_id)
