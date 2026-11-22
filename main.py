@@ -11,7 +11,7 @@ from discord.ext import commands
 # Configure gateway intents.
 intents = discord.Intents.default()
 intents.presences = True
-# intents.members = True
+intents.members = True
 # intents.messages = True
 # intents.message_content = True
 # intents.reactions = True
