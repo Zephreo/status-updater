@@ -14,6 +14,7 @@ from typing import TypedDict, Dict, Literal, Callable, Awaitable
 import os
 import sys
 import re
+import shutil
 from datetime import datetime
 import game_modules.steam as steam_status
 import game_modules.roblox as roblox_status
@@ -21,6 +22,7 @@ import game_modules.roblox as roblox_status
 from cog.get_icon import IconList
 
 CONFIG_FILE = "config.json"
+CONFIG_BACKUP = CONFIG_FILE + ".bak"
 UPDATE_INTERVAL = 10
 SLEEP_THRESHOLD = 15
 DEFAULT_EMOJI_CREATE_LIMIT = 10
@@ -74,18 +76,35 @@ class Config():
 		self._load()
 
 	def _load(self):
-		"""Loads the config json from disk."""
-		try:
-			with open(CONFIG_FILE, "r") as f:
-				self._data = json.load(f)
-		except (FileNotFoundError):
-			self._data = ConfigFile(guilds={})
-			self.save()
+		"""Loads the config json from disk, falling back to the backup made at the last good load."""
+		for path in (CONFIG_FILE, CONFIG_BACKUP):
+			try:
+				with open(path, "r") as f:
+					self._data = json.load(f)
+			except FileNotFoundError:
+				continue
+			except (json.JSONDecodeError, UnicodeDecodeError) as e:
+				self.log.error(f"{path} is corrupt, ignoring it: {e}")
+				continue
+			if path == CONFIG_FILE:
+				shutil.copyfile(CONFIG_FILE, CONFIG_BACKUP)
+			else:
+				self.log.warning(f"Loaded config from backup {CONFIG_BACKUP}")
+			return
+		if os.path.exists(CONFIG_FILE):
+			# Don't start with an empty config and overwrite what might still be recovered
+			raise RuntimeError(f"{CONFIG_FILE} is corrupt and there's no usable backup; restore or delete it")
+		self._data = ConfigFile(guilds={})
+		self.save()
 
 	def save(self):
-		"""Saves the config to disk."""
-		with open(CONFIG_FILE, "w") as f:
+		"""Saves the config to disk. Writes a temp file and swaps it in, so a crash mid-save can't corrupt the config."""
+		tmp = CONFIG_FILE + ".tmp"
+		with open(tmp, "w") as f:
 			json.dump(self._data, f, indent=2)
+			f.flush()
+			os.fsync(f.fileno())
+		os.replace(tmp, CONFIG_FILE)
 
 	def get_guild(self, guild: int) -> GuildData:
 		"""Gets a config value."""
