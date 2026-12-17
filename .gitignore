@@ -125,6 +125,8 @@ celerybeat.pid
 
 # Environments
 .env
+# Temporary files created by python-dotenv when atomically updating .env
+/.tmp_*
 .venv
 env/
 venv/
